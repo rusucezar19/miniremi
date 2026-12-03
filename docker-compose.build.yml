@@ -1,0 +1,9 @@
+# Optional override: build the app image from this checkout instead of pulling a release.
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  app:
+    build:
+      context: .
+      args:
+        APP_VERSION: local
+    image: certtracker:local

@@ -7,3 +7,4 @@ tools
 **/__pycache__
 *.docx
 .pytest_cache
+.github

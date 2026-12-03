@@ -14,6 +14,13 @@ RUN pip install --root-user-action=ignore -r requirements.txt \
  && useradd --uid 1000 --user-group --no-create-home --shell /usr/sbin/nologin app \
  && mkdir -p /data && chown app:app /data
 
+# Set by the release workflow from the git tag (e.g. 1.2.3); "dev" for local builds.
+# Declared after the pip install so a new version does not invalidate that layer.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+LABEL org.opencontainers.image.title="Certificate Tracker" \
+      org.opencontainers.image.version=$APP_VERSION
+
 COPY app ./app
 # Files copied to a NAS share often lose "read for everyone"; the app runs as a non-root user.
 RUN chmod -R a+rX /srv/app

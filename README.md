@@ -85,13 +85,16 @@ Tested target: Ugreen **DXP2800** (Intel N100, `linux/amd64`). The image also bu
 All commands run over **SSH** on the NAS. Enable SSH in UGOS under *Control Panel → Terminal*.
 The Docker app in UGOS shows the containers afterwards, but building the image needs the command line.
 
-### 3.1 Copy the project to the NAS
+### 3.1 Get the deployment files onto the NAS
+
+The NAS does not build anything: it pulls a released image, `ghcr.io/rusucezar19/miniremi:<version>`,
+which GitHub Actions builds and tests for every version tag (see [section 8](#8-backups-and-updates)).
+It only needs `docker-compose.yml`, `.env.example` and `ntfy/server.yml`. Cloning the repository is the simplest way to get them:
 
 ```sh
 sudo mkdir -p /volume1/docker/certtracker
 cd /volume1/docker/certtracker
-# Either clone the repository here, or copy the project files into this folder over SMB.
-sudo git clone <your-repo-url> .
+sudo git clone https://github.com/rusucezar19/miniremi.git .
 ```
 
 ### 3.2 Create the data folders with the right owner
@@ -120,6 +123,7 @@ Set at least the following:
 | `NTFY_PUBLIC_URL` | `https://<nas>.<tailnet>.ts.net:10000` |
 | `NTFY_TOPIC` | topic **prefix**, hard to guess, e.g. `certs-` + `openssl rand -hex 4`. Each user's topic is `<prefix>-<username>` |
 | `PUID` / `PGID` | the ids from step 3.2 |
+| `CERTTRACKER_VERSION` | the release to run, e.g. `1.0.0` (see the [releases](https://github.com/rusucezar19/miniremi/tags)) |
 | `APP_HOST_PORT` / `NTFY_HOST_PORT` | `8085` / `8095` (both free on this NAS; qBittorrent uses 8090) |
 
 Your MagicDNS name is the host shown by `sudo docker exec tailscale_tailscale-1 tailscale serve status`
@@ -135,10 +139,11 @@ sudo docker compose up -d ntfy
 
 Follow [section 4](#4-ntfy-users-and-the-publisher-token). Put the token in `.env` (`NTFY_TOKEN=tk_…`).
 
-### 3.5 Build and start everything
+### 3.5 Pull and start everything
 
 ```sh
-sudo docker compose up -d --build
+sudo docker compose pull
+sudo docker compose up -d
 sudo docker compose ps          # both should become "healthy"
 sudo docker compose logs -f app
 ```
@@ -327,15 +332,38 @@ You can also include `/volume1/docker/certtracker` in a UGOS *Sync & Backup* tas
 **Restore:** stop the stack, put the folders back (for a hot backup, rename `backup.db` to `certtracker.db`),
 make sure the folders are owned by PUID:PGID, then start the stack.
 
-**Update:**
+**Releasing a new version** (on the dev PC). Every push to `main` runs the tests on GitHub.
+To publish a version, tag a commit on `main` and push the tag:
+
+```sh
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+The *release* workflow runs the tests, builds the image for amd64 and arm64, and publishes
+`ghcr.io/rusucezar19/miniremi` with the tags `1.1.0`, `1.1` and `latest`. Follow it under the repository's *Actions* tab.
+Use [semantic versions](https://semver.org): bump the last number for fixes, the middle one for new features.
+
+The first time, the package is private: on GitHub open your profile → *Packages* → `miniremi` →
+*Package settings* → *Change visibility* → **Public**, so the NAS can pull without logging in.
+(To keep it private instead, run `sudo docker login ghcr.io` on the NAS with a token that has `read:packages`.)
+
+**Update the NAS** to a version: set `CERTTRACKER_VERSION=1.1.0` in `.env`, then:
 
 ```sh
 cd /volume1/docker/certtracker
-sudo git pull
-sudo docker compose up -d --build
+sudo git pull                   # only needed when compose, .env.example or ntfy files changed
+sudo docker compose pull app
+sudo docker compose up -d
+curl -s http://localhost:8085/healthz   # {"ok": true, "version": "1.1.0"}
 ```
 
-Database migrations run automatically on startup.
+The running version is also shown in **Settings**. Database migrations run automatically on startup.
+**Roll back** by setting the previous version and running the same two compose commands. Migrations only add
+to the database, but take a backup before upgrading across a release that mentions a schema change.
+
+**Run unreleased code** from the checkout instead of a release:
+`sudo docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build` (shows version `local`).
 
 ---
 
@@ -345,6 +373,7 @@ All variables are documented in [.env.example](.env.example).
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `CERTTRACKER_VERSION` | `latest` | release image tag the NAS runs (`1.2.3`, `1.2` or `latest`) |
 | `PORT` | `8080` | port the app listens on inside the container (plain HTTP) |
 | `APP_HOST_PORT` | `8085` | NAS port mapped to the app (Funnel :8443 target) |
 | `TZ` | `Europe/Bucharest` | container timezone; default reminder timezone |
@@ -434,7 +463,8 @@ Choices made where the spec left room:
     Entries of a disabled user are kept but get no reminders.
 24. **Personal topics** are derived from the username (lower-case; other characters than letters, digits, `-` and `_` are
     replaced, with a short hash added so two users never share a topic). ntfy access rules keep topics private.
-25. **Images:** `python:3.12-slim` (multi-arch) and `binwiederhier/ntfy:v2.38.2` (pinned). Build arm64 if needed with
+25. **Images:** the app image is built by GitHub Actions on `python:3.12-slim` for amd64 and arm64 and published to
+    `ghcr.io/rusucezar19/miniremi`; ntfy is `binwiederhier/ntfy:v2.38.2` (pinned). Build locally if needed with
     `docker buildx build --platform linux/amd64,linux/arm64 .`
 
 ---
@@ -459,6 +489,7 @@ app/
 tests/               pytest suite
 ntfy/server.yml      ntfy configuration
 tools/test.sh        run tests in Docker
+.github/workflows/   test on every push; release.yml publishes the image for v* tags
 tools/make_icons.py  regenerate PNG icons
 ```
 

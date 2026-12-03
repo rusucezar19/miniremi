@@ -83,7 +83,7 @@ class AppMiddleware(BaseHTTPMiddleware):
 async def healthz(request: Request):
     with request.app.state.db.tx() as c:
         c.execute("SELECT 1").fetchone()
-    return JSONResponse({"ok": True})
+    return JSONResponse({"ok": True, "version": request.app.state.cfg.version})
 
 
 async def service_worker(request: Request):

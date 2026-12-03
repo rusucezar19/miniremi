@@ -8,7 +8,7 @@
   <label class="field"><span>Daily send time (24h)</span><input type="time" name="send_time" value="{{ settings.send_time }}" required></label>
   <label class="field"><span>Timezone</span>
     <select name="timezone">{% for tz in timezones %}<option value="{{ tz }}" {% if tz == settings.timezone %}selected{% endif %}>{{ tz }}</option>{% endfor %}</select></label>
-  <p class="muted small">Server time now: {{ now_local.strftime('%d-%m-%Y %H:%M') }} ({{ settings.timezone }}). Last daily run: {{ fmt_date(settings.last_run_day) or 'never' }}.</p>
+  <p class="muted small">Server time now: {{ now_local.strftime('%d-%m-%Y %H:%M') }} ({{ settings.timezone }}). Last daily run: {{ fmt_date(settings.last_run_day) or 'never' }}. App version: {{ cfg.version }}.</p>
   <label class="field"><span>Send one summary instead of individual reminders when more than this many are due</span><input type="number" name="summary_threshold" min="1" max="1000" value="{{ settings.summary_threshold }}" required></label>
   <label class="field"><span>“Approaching” status: days before the notification window starts</span><input type="number" name="approaching_days" min="0" max="365" value="{{ settings.approaching_days }}" required></label>
   <div class="form-actions"><button class="btn primary" type="submit">Save settings</button></div>

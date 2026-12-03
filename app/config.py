@@ -50,6 +50,8 @@ class Config:
     ip_max_failures: int = 20
     ip_window_minutes: int = 15
     scheduler_interval_seconds: int = 30
+    # Release version baked into the image (APP_VERSION build arg); "dev" for local builds.
+    version: str = "dev"
     extra: dict = field(default_factory=dict)
 
     @property
@@ -96,6 +98,7 @@ class Config:
             min_password_length=max(8, _int(env.get("MIN_PASSWORD_LENGTH"), 10)),
             session_days=max(1, _int(env.get("SESSION_DAYS"), 30)),
             cookie_secure=_bool(env.get("COOKIE_SECURE"), default=public.startswith("https://")),
+            version=(env.get("APP_VERSION") or "").strip() or "dev",
         )
         return cfg
 

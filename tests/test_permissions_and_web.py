@@ -265,6 +265,18 @@ def test_pages_render(client):
         assert client.get(path).status_code == 200, path
 
 
+def test_version_shown(client):
+    assert client.get("/healthz").json() == {"ok": True, "version": "dev"}
+    login(client)
+    assert "App version: dev" in client.get("/settings").text
+
+
+def test_version_from_env():
+    from app.config import Config
+    assert Config.from_env({"APP_VERSION": "1.2.3"}).version == "1.2.3"
+    assert Config.from_env({}).version == "dev"
+
+
 def test_mark_as_done_asks_then_removes(app, client):
     login(client)
     token = page_csrf(client)
