@@ -12,6 +12,7 @@
 
 <form class="filters" method="get" action="/">
   <input type="hidden" name="view" value="{{ f.view }}">
+  {% if f.view == 'calendar' and f.month %}<input type="hidden" name="month" value="{{ f.month.strftime('%Y-%m') }}">{% endif %}
   <input type="search" name="q" value="{{ f.q }}" placeholder="Search…" aria-label="Search">
   <select name="status" aria-label="Status">
     <option value="">All statuses</option>
@@ -40,7 +41,7 @@
 
 <div class="toolbar">
   <nav class="tabs" aria-label="View">
-    {% for v, label in (('cards','Cards'),('grouped','Grouped'),('timeline','Timeline'),('table','Table')) %}
+    {% for v, label in (('cards','Cards'),('grouped','Grouped'),('timeline','Timeline'),('calendar','Calendar'),('table','Table')) %}
     <a href="?view={{ v }}&q={{ f.q|urlencode }}&status={{ f.status }}&center={{ f.center|urlencode }}" class="{% if f.view == v %}active{% endif %}">{{ label }}</a>
     {% endfor %}
   </nav>
@@ -98,6 +99,33 @@
     <p class="muted small">Bars show the notification window (trigger date → expiry date). The vertical line is today.
       {% if tl.hidden %}{{ tl.hidden }} entr{{ 'y is' if tl.hidden == 1 else 'ies are' }} outside this range.{% endif %}
       {% if tl.nodate %}{{ tl.nodate }} without expiry date.{% endif %}</p>
+  </div>
+{% elif f.view == 'calendar' %}
+  {% set calq = '?view=calendar&q=' ~ (f.q|urlencode) ~ '&status=' ~ f.status ~ '&center=' ~ (f.center|urlencode) %}
+  <div class="cal">
+    <div class="cal-head">
+      <a class="iconbtn cal-nav" href="{{ calq }}&month={{ cal.prev }}" aria-label="Previous month" title="Previous month">‹</a>
+      <h2>{{ cal.label }}</h2>
+      <a class="iconbtn cal-nav" href="{{ calq }}&month={{ cal.next }}" aria-label="Next month" title="Next month">›</a>
+      {% if not cal.is_current %}<a class="btn small ghost" href="{{ calq }}">Today</a>{% endif %}
+      <span class="muted small cal-count">{{ cal.expiring }} expir{{ 'y' if cal.expiring == 1 else 'ies' }}{% if cal.starting %}, {{ cal.starting }} reminder start{{ '' if cal.starting == 1 else 's' }}{% endif %}</span>
+    </div>
+    <div class="cal-grid{% if not cal.expiring and not cal.starting %} cal-quiet{% endif %}">
+      {% for wd in ('Mon','Tue','Wed','Thu','Fri','Sat','Sun') %}<div class="cal-wd">{{ wd }}</div>{% endfor %}
+      {% for day in cal.days %}
+      <div class="cal-day{% if not day.in_month %} out{% endif %}{% if day.today %} today{% endif %}{% if not day.events %} noev{% endif %}">
+        <div class="cal-date"><span class="cal-dow">{{ day.date.strftime('%a') }}</span> {{ day.date.day }}<span class="cal-mon"> {{ day.date.strftime('%b') }}</span></div>
+        {% for kind, e in day.events %}
+        <a class="cal-ev st-{{ e.status }} {{ kind }}" href="/entries/{{ e.id }}?back={{ back|urlencode }}"
+           title="{{ e.title }} · {{ 'expires' if kind == 'expiry' else 'reminders start' }} {{ fmt_date(day.date) }}{% if e.center %} · {{ e.center }}{% endif %}">
+          {% if kind == 'trigger' %}<span class="cal-bell" aria-label="Reminders start">🔔</span>{% endif %}{{ e.title }}</a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="cal-none muted">Nothing expires and no reminders start in {{ cal.label }}.</p>
+    <p class="muted small">Filled chips: expiry date, in the entry's status colour. 🔔 Dashed chips: the day the daily reminders start
+      (expiry date − notification window).{% if cal.nodate %} {{ cal.nodate }} entr{{ 'y has' if cal.nodate == 1 else 'ies have' }} no expiry date.{% endif %}</p>
   </div>
 {% elif f.view == 'table' %}
   <div class="tablewrap">

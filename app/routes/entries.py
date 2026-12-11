@@ -1,8 +1,9 @@
-"""Entry views (cards, grouped, timeline, table), entry CRUD, snooze, renew and CSV export."""
+"""Entry views (cards, grouped, timeline, calendar, table), entry CRUD, snooze, renew and CSV export."""
 from __future__ import annotations
 
 import csv
 import io
+import re
 from datetime import date, timedelta
 
 from starlette.requests import Request
@@ -15,7 +16,7 @@ from ..repo import display_value
 from ..util import add_years, fmt_date, parse_date, parse_duration
 from .common import error_page, int_param, page, redirect, render, safe_next
 
-VIEWS = ("cards", "grouped", "timeline", "table")
+VIEWS = ("cards", "grouped", "timeline", "calendar", "table")
 SNOOZE_PRESETS = [(1, "days", "1 day"), (3, "days", "3 days"), (1, "weeks", "1 week"), (2, "weeks", "2 weeks")]
 
 
@@ -59,6 +60,10 @@ def _filters(request: Request, columns):
         months = max(1, min(24, int(qp.get("months", "6"))))
     except ValueError:
         months = 6
+    month = None
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})", qp.get("month", "").strip())
+    if m and 1900 <= int(m.group(1)) <= 2999 and 1 <= int(m.group(2)) <= 12:
+        month = date(int(m.group(1)), int(m.group(2)), 1)
     return {
         "view": view,
         "q": qp.get("q", "").strip()[:100],
@@ -67,6 +72,7 @@ def _filters(request: Request, columns):
         "group_col": group_col,
         "center_col": center_col,
         "months": months,
+        "month": month,  # calendar view: first day of the month shown (None = current month)
     }
 
 
@@ -115,6 +121,44 @@ def _timeline(entries, today: date, months: int):
             "hidden": hidden, "nodate": sum(1 for e in entries if not e.expiry)}
 
 
+def _shift_month(d: date, n: int) -> date:
+    i = d.year * 12 + d.month - 1 + n
+    return date(i // 12, i % 12 + 1, 1)
+
+
+def _calendar(entries, today: date, month: date | None):
+    """Month grid, Monday first: each day lists the entries expiring and the reminders starting on it."""
+    first = month or today.replace(day=1)
+    nxt = _shift_month(first, 1)
+    start = first - timedelta(days=first.weekday())
+    end = nxt + timedelta(days=(7 - nxt.weekday()) % 7)  # exclusive, so the grid ends on a Sunday
+    events: dict[date, list] = {}
+    for e in entries:
+        exp = e.expiry
+        if not exp:
+            continue
+        if start <= exp < end:
+            events.setdefault(exp, []).append(("expiry", e))
+        trig = e.trigger
+        if trig and trig != exp and start <= trig < end:
+            events.setdefault(trig, []).append(("trigger", e))
+    days = []
+    d = start
+    while d < end:
+        evs = sorted(events.get(d, []), key=lambda ke: (ke[0] != "expiry", ke[1].title.lower(), ke[1].id))
+        days.append({"date": d, "in_month": d.month == first.month, "today": d == today, "events": evs})
+        d += timedelta(days=1)
+    in_month = [ev for day in days if day["in_month"] for ev in day["events"]]
+    return {
+        "month": first, "label": first.strftime("%B %Y"), "days": days,
+        "prev": _shift_month(first, -1).strftime("%Y-%m"), "next": nxt.strftime("%Y-%m"),
+        "is_current": first == today.replace(day=1),
+        "expiring": sum(1 for kind, _ in in_month if kind == "expiry"),
+        "starting": sum(1 for kind, _ in in_month if kind == "trigger"),
+        "nodate": sum(1 for e in entries if not e.expiry),
+    }
+
+
 def _grouped(entries, col):
     groups: dict[str, list] = {}
     for e in entries:
@@ -149,6 +193,8 @@ async def index(request: Request):
         ctx["groups"] = _grouped(shown, f["group_col"])
     if f["view"] == "timeline":
         ctx["tl"] = _timeline(shown, today, f["months"])
+    if f["view"] == "calendar":
+        ctx["cal"] = _calendar(shown, today, f["month"])
     resp = render(request, "index.html", **ctx)
     if request.query_params.get("view") in VIEWS:
         resp.set_cookie("ct_view", f["view"], max_age=365 * 86400, samesite="lax", httponly=True,

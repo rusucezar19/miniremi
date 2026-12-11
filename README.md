@@ -7,7 +7,7 @@ they see only their own entries and get reminders only for those.
 
 - Fully customisable table (add, rename, reorder, retype and delete columns)
 - Private per user: own entries, own notification topic
-- Views: **Cards**, **Grouped**, **Timeline**, **Table** (inline editing), with shared search and filters
+- Views: **Cards**, **Grouped**, **Timeline**, **Calendar** (month), **Table** (inline editing), with shared search and filters
 - Daily reminders from *expiry date − notification window*, repeated every day until the entry is **renewed** or **snoozed**
 - Notification buttons: **Snooze 1 day** and **Open** (longer snoozes from the app)
 - Audit log per entry, CSV export and bulk CSV import (with template), dark mode, installable on the phone home screen (PWA)
@@ -280,7 +280,8 @@ Then press **Notification setup → Send me a test notification** in the app. It
 | Feature | Where |
 |---|---|
 | Dashboard counts per status | top of the entries page (tap a tile to filter) |
-| Views | tabs *Cards / Grouped / Timeline / Table*. Search, status and Center filters apply to all of them |
+| Views | tabs *Cards / Grouped / Timeline / Calendar / Table*. Search, status and Center filters apply to all of them |
+| Calendar | *Calendar* tab: one month, Monday first, with ‹ › to change month and *Today* to come back. Each day shows the entries expiring (filled, in the status colour) and the reminders starting (🔔 dashed). Tap one to open it. On a phone it becomes a list of only the days that have something |
 | Inline editing | *Table* view: tap a cell, press Enter to save and Esc to cancel |
 | Snooze | **Snooze** on any entry (1 day, 3 days, 1 week, 2 weeks, or custom days/weeks); bulk: tick entries, then use the bar at the bottom; or the notification's **Snooze 1 day** button (for longer, tap **Open** and snooze in the app) |
 | Renew | **Renewed** / **Mark as renewed**: presets +1/+2/+3 years from the old expiry date, or type DD-MM-YYYY; optional new window. This clears the snooze and resets the reminders |
